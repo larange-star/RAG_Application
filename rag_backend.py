@@ -1,9 +1,11 @@
 from langchain_groq import ChatGroq
 from pydantic import BaseModel,Field
 from langchain_core.prompts import PromptTemplate
-from typing import Literal,TypedDict
+from typing import Literal,TypedDict,Annotated
 from langgraph.graph import StateGraph,START,END
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph.message import add_messages
+from langchain_core.messages import BaseMessage,HumanMessage
 from dotenv import load_dotenv
 import os
 load_dotenv()
@@ -11,7 +13,7 @@ api_key=os.getenv('GROQ_API_KEY')
 
 classifiaction_model=ChatGroq(model='openai/gpt-oss-120b',api_key=api_key)
 class RAG_states(TypedDict):
-    history: dict[str,str]
+    history: Annotated[BaseMessage,add_messages]
     classification: str
     input: str
     model_name: str
@@ -58,10 +60,8 @@ state.add_edge('model_response',END)
 workflow=state.compile(checkpointer=memory)
 config={'configurable':{'thread_id':'1'}}
 
-input: RAG_states={
-    'input':'What is the capital of pakistan?',
-    'classificaiotn':'',
-    'history':{}
+input={
+    'input':'What is the capital of pakistan?'
 }
 response=workflow.invoke(input=input,config=config)
-print(response['history'].content)
+print(response['history'][-1].content)
