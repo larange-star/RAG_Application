@@ -9,6 +9,7 @@ from langchain_core.messages import BaseMessage
 from langgraph.prebuilt import ToolNode,tools_condition
 from langchain_community.tools import tool,DuckDuckGoSearchResults
 from dotenv import load_dotenv
+from rag_tool import implenetaion
 import os
 load_dotenv()
 api_key=os.getenv('GROQ_API_KEY')
@@ -33,6 +34,7 @@ def classifying_prompt(state: RAG_states):
     return {'classification':classification.model}
 
 search_tool = DuckDuckGoSearchResults(max_results=3,backend="duckduckgo")
+
 
 @tool
 def calculator(value1,value2,operator):
@@ -89,8 +91,3 @@ state.add_edge('model_response',END)
 workflow=state.compile(checkpointer=memory)
 config={'configurable':{'thread_id':'1'}}
 
-input={
-    'messages':'Tell me the news of today in pakistan'
-}
-response=workflow.invoke(input=input,config=config)
-print(response['messages'][-1].content)

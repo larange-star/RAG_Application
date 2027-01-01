@@ -6,3 +6,4 @@ langchain-classic
 dotenv
 pydantic
 langchain-core
+langchain-huggingface
