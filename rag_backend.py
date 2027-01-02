@@ -5,11 +5,11 @@ from typing import Literal,TypedDict,Annotated
 from langgraph.graph import StateGraph,START,END
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph.message import add_messages
-from langchain_core.messages import BaseMessage
+from langchain_core.messages import BaseMessage,SystemMessage
 from langgraph.prebuilt import ToolNode,tools_condition
 from langchain_community.tools import tool,DuckDuckGoSearchResults
 from dotenv import load_dotenv
-from rag_tool import implenetaion
+from rag_tool import extraction_knowledge
 import os
 load_dotenv()
 api_key=os.getenv('GROQ_API_KEY')
@@ -19,6 +19,7 @@ class RAG_states(TypedDict):
     messages: Annotated[BaseMessage,add_messages]
     classification: str
     model_name: str
+    file_path : str
 memory=InMemorySaver()
 class Prompt_classification(BaseModel):
     model : Literal['Understanding and Explaination','Creative Writing','Reading document','Prompt conversion']=Field(description='Classify the prompt into one of the following litteral')
@@ -36,34 +37,19 @@ def classifying_prompt(state: RAG_states):
 search_tool = DuckDuckGoSearchResults(max_results=3,backend="duckduckgo")
 
 
-@tool
-def calculator(value1,value2,operator):
-    """"
-    This tool calculate two values on the basis of operator
-    supported operations add , product , difference and divide
-    """
-    if operator=='add':
-        return value1+value2
-    elif operator=='product':
-        return value1*value2
-    elif operator=='difference':
-        return value1-value2
-    elif operator =='divide':
-        return value1/value2
-    else:
-        return 'Operator is not found'
-
-tools=[calculator,search_tool]
+tools=[search_tool,extraction_knowledge]
 
 
 def model_response(state: RAG_states):
     model=ChatGroq(model=state['model_name'],api_key=api_key).bind_tools(tools)
-    prompt=PromptTemplate(
-        template='{chat}',
-        input_variables=['chat']
+    system = SystemMessage(
+        content=(
+            "You are a helpful assistant. If the user asks about the uploaded document, "
+            "use the search_document tool instead of guessing."
+        )
     )
-    formated=prompt.format(chat=state['messages'])
-    response=model.invoke(formated)
+    msg=[system,*state['messages']]
+    response=model.invoke(msg)
     return {'messages':response}
 
 def model_selection(state:RAG_states) :
@@ -81,6 +67,8 @@ state.add_node('classifying_prompt',classifying_prompt)
 state.add_node('tools',ToolNode(tools,handle_tool_errors=True))
 state.add_node('model_selection',model_selection)
 state.add_node('model_response',model_response)
+
+
 state.add_edge(START,'classifying_prompt')
 state.add_edge('classifying_prompt','model_selection')
 state.add_edge('model_selection','model_response')
